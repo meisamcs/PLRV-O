@@ -9,7 +9,7 @@
 - Fixed-noise transfer at target `ε=0.2` selected batches `[5768,1845,5768]` and passed outward interval replay.
 - A two-step synthetic MNIST CPU private-training smoke run completed.
 - SST-2 dry-run planner generated 18 unrun low-budget candidate configurations.
-- Five focused protocol checks passed (archived hashes, anchor/transfer certificate and frozen fields, SGD/Adam LR rules, historical labeling, and private RNG material rejection).
+- Six focused protocol checks passed (archived hashes, anchor/transfer certificate and frozen fields, SGD/Adam LR rules, historical labeling, private RNG material rejection, and replicated validation LR selection with mixed-schedule rejection).
 - Python source compilation and dashboard JavaScript syntax checks passed.
 - The dashboard served locally, rendered the historical table, and its MNIST controls returned the verified ε = 0.05 anchor and ε = 0.2 transfer. The SST-2 accountant endpoint returned a verified ε upper bound of approximately 0.0499995 for the default 67,349-record, 256-batch, 527-step warm-up.
 

@@ -29,6 +29,8 @@ PYTHONPATH=. python -m research.sst2.experiment plan
 
 The MNIST replay commands and data checks are in [`mnist/README.md`](mnist/README.md). The SST-2 tutorial and optional dependencies are in [`sst2/README.md`](sst2/README.md). Validation evidence is in [`VALIDATION.md`](VALIDATION.md).
 
+After two distinct validation runs per LR candidate, import their result JSON files in the dashboard and choose **Select replicated validation LR**, or use `python -m research.select --mechanism plrvo --out selection.json result1.json result2.json ...`. Selection rejects mixed privacy schedules, mechanisms and optimizers. Its privacy cost is not included in the per-run certificates.
+
 ## What a certificate means
 
 The numerical certificate describes **one ideal continuous training run** under the assumptions printed by the dashboard. It does not cover an entire adaptive tuning campaign, private validation or selection, a finite-precision Torch sampler, or a changed training cohort. A fresh run must retain its plan digest, data hashes, privacy upper bound, split, seed count, software versions, and accuracy. Do not publish private sampling/noise RNG state or checkpoints.

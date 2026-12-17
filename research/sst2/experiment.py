@@ -118,6 +118,11 @@ def run(args):
               "accounted_epsilon_upper": certificate["epsilon_upper_float_rounded_up"]}
     output = {"status": "completed", "split": "validation", "run_id": args.run_id,
               "config_sha256": protocol.digest(config), "configuration": config,
+              "mechanism": args.mechanism, "optimizer": args.optimizer, "lr": phase["lr"],
+              "public_init_seed": args.public_init_seed,
+              "privacy_key": protocol.privacy_key(dataset="GLUE/SST-2", epsilon=args.epsilon,
+                                                  delta=args.delta, mechanism=args.mechanism,
+                                                  phases=[phase], model=args.model, length=args.length),
               "seconds": time.monotonic() - start, **measurements,
               "versions": {name: importlib.metadata.version(name) for name in
                            ("torch", "transformers", "datasets", "numpy", "scipy", "mpmath")},

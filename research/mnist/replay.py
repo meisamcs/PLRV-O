@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from research.engine import finite_accounting as accountant
-from research.engine.protocol import digest
+from research.engine.protocol import digest, privacy_key
 from research.mnist import calibration, sgn
 from research.mnist.private_step import private_train
 
@@ -43,6 +43,7 @@ def prepare(epsilon, out, multiplier=1.0):
     gp = [dict(p, lr=phases[i]["lr"]) for i, p in enumerate(gaussian["phases"])]
     result = {"schema": "plrvo-mnist-teaching-replay-v1", "N": 55000,
               "epsilon": str(epsilon), "delta": anchor["delta"],
+              "lr_multiplier": multiplier,
               "split_policy": "public fixed 55k/5k train/validation split; official 10k test for held-out evaluation",
               "plrvo_phases": phases, "gaussian_phases": gp,
               "plrvo_certificate": cal["certificate"],
@@ -83,9 +84,13 @@ def run(plan_path, data_path, *, mechanism, split, device, microbatch, public_in
                             mechanism=mechanism, optimizer="sgd", microbatch=microbatch,
                             device=device)
     result = {"status": "completed", "dataset": "MNIST", "split": split,
-              "run_id": f"mnist-{mechanism}-{split}-{public_init_seed}",
+              "run_id": f"mnist-{mechanism}-{split}-{plan['config_sha256'][:10]}-{public_init_seed}",
               "mechanism": mechanism, "optimizer": "sgd", "epsilon": plan["epsilon"],
               "delta": plan["delta"], "config_sha256": plan["config_sha256"],
+              "privacy_key": privacy_key(dataset="MNIST", epsilon=plan["epsilon"],
+                                         delta=plan["delta"], mechanism=mechanism, phases=phases),
+              "lr": phases[0]["lr"], "lr_multiplier": plan["lr_multiplier"],
+              "public_init_seed": public_init_seed,
               "data_sha256": hashes, "accounted_epsilon_upper": cert["epsilon_upper_float_rounded_up"],
               "seconds": time.monotonic() - start, **metrics,
               "privacy_scope": "one ideal continuous training run; tuning campaign excluded"}

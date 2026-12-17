@@ -124,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_POST(self):
-        if self.path not in ("/api/calibrate", "/api/transfer", "/api/validate-result"):
+        if self.path not in ("/api/calibrate", "/api/transfer", "/api/validate-result", "/api/select"):
             return self.respond(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -137,6 +137,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = calculate(data)
             elif self.path == "/api/transfer":
                 result = move(data)
+            elif self.path == "/api/select":
+                if not isinstance(data.get("rows"), list):
+                    raise ValueError("Expected a list of validation runs")
+                result = protocol.select_validation(data["rows"])
             else:
                 protocol.validate_public_result(data)
                 config = data.get("configuration", data)
@@ -144,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                           "run_id": data["run_id"], "split": data["split"],
                           "dataset": data.get("dataset", config.get("dataset", "unknown")),
                           "mechanism": data.get("mechanism", config.get("mechanism", "unknown")),
+                          "optimizer": data["optimizer"], "lr": data["lr"],
+                          "privacy_key": data["privacy_key"],
                           "accuracy_percent": data["accuracy_percent"],
                           "epsilon": data.get("epsilon", config.get("epsilon")),
                           "accounted_epsilon_upper": data.get("accounted_epsilon_upper", config.get("accounted_epsilon_upper")),

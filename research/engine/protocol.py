@@ -90,27 +90,47 @@ def learning_rates(anchor_lr, anchor_batch, target_batch, optimizer, multipliers
     return [{"multiplier": float(m), "lr": float(anchor_lr * scale * m)} for m in multipliers]
 
 
+def privacy_key(*, dataset, epsilon, delta, mechanism, phases, model=None, length=None):
+    """Bind a validation sweep to one dataset, mechanism and privacy schedule."""
+    names = ("B", "C", "T", "theta", "m", "k", "noise_multiplier")
+    return digest({"dataset": dataset, "epsilon": str(epsilon), "delta": str(delta),
+                   "mechanism": mechanism, "model": model, "length": length,
+                   "phases": [{name: p[name] for name in names if name in p} for p in phases]})
+
+
 def select_validation(rows):
-    """Choose on validation only, requiring two runs per candidate."""
+    """Choose LR on validation only, requiring two independent runs per candidate."""
+    if not rows:
+        raise ValueError("No validation results")
+    for row in rows:
+        validate_public_result(row)
     groups = {}
+    identity = {(r["privacy_key"], r["mechanism"], r["optimizer"]) for r in rows}
+    if len(identity) != 1:
+        raise ValueError("Selection rows must share a privacy schedule, mechanism and optimizer")
     for row in rows:
         if row.get("split") != "validation" or row.get("status") != "completed":
             raise ValueError("Selection requires completed validation rows")
-        key = (row["optimizer"], row["mechanism"], float(row["lr"]))
+        key = float(row["lr"])
         groups.setdefault(key, []).append(row)
     candidates = []
     for key, group in groups.items():
-        if len(group) < 2 or len({r["run_id"] for r in group}) != len(group):
-            raise ValueError("Each candidate needs at least two distinct completed runs")
+        if (len(group) < 2 or len({r["run_id"] for r in group}) != len(group)
+                or len({r["public_init_seed"] for r in group}) != len(group)):
+            raise ValueError("Each candidate needs at least two distinct completed run seeds")
         values = [float(r["accuracy_percent"]) for r in group]
         if any(not 0 <= v <= 100 or not math.isfinite(v) for v in values):
             raise ValueError("Invalid validation accuracy")
-        candidates.append({"optimizer": key[0], "mechanism": key[1], "lr": key[2],
+        candidates.append({"lr": key,
                            "mean_validation_accuracy": sum(values) / len(values),
                            "run_ids": [r["run_id"] for r in group]})
-    if not candidates:
-        raise ValueError("No candidates")
-    return max(candidates, key=lambda x: (x["mean_validation_accuracy"], -x["lr"]))
+    winner = max(candidates, key=lambda x: (x["mean_validation_accuracy"], -x["lr"]))
+    return {"status": "validation_selected", "privacy_key": rows[0]["privacy_key"],
+            "mechanism": rows[0]["mechanism"], "optimizer": rows[0]["optimizer"],
+            "selected_lr": winner["lr"], "mean_validation_accuracy": winner["mean_validation_accuracy"],
+            "run_ids": winner["run_ids"], "candidate_count": len(candidates),
+            "policy": "highest replicated mean validation accuracy; lower LR breaks ties",
+            "privacy_scope": "Selection privacy cost is not included in per-run certificates."}
 
 
 def validate_public_result(row):
@@ -130,6 +150,14 @@ def validate_public_result(row):
         raise ValueError("Invalid accuracy")
     if not row.get("config_sha256") or not row.get("run_id"):
         raise ValueError("Missing run identity")
+    if not row.get("privacy_key") or row.get("mechanism") not in ("plrvo", "gaussian"):
+        raise ValueError("Missing privacy schedule or mechanism identity")
+    if row.get("optimizer") not in ("sgd", "adam"):
+        raise ValueError("Missing optimizer identity")
+    if not math.isfinite(float(row.get("lr", "nan"))) or float(row["lr"]) <= 0:
+        raise ValueError("Invalid LR")
+    if "public_init_seed" not in row:
+        raise ValueError("Missing public replicate seed")
     if "configuration" in row and digest(row["configuration"]) != row["config_sha256"]:
         raise ValueError("Configuration hash mismatch")
     eps = float(row.get("epsilon", row.get("configuration", {}).get("epsilon", "nan")))

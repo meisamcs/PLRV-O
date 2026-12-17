@@ -52,6 +52,16 @@ python -m research.mnist.replay run \
 
 Results are written only after a run finishes. Distinct result paths are required. The private sampling/noise seed and RNG state are never saved. The public initialization seed is merely a replicate identifier, not a published private randomness key.
 
+Once at least two distinct seeds are complete for **every** LR candidate, select the LR from validation results only:
+
+```bash
+python -m research.select --mechanism plrvo \
+  --out research/mnist/results/plrvo_selection.json \
+  research/mnist/results/plrvo_val_*.json
+```
+
+Repeat independently for Gaussian. The selector checks that all rows have one privacy schedule, mechanism and optimizer and that candidate seeds are distinct. It writes the chosen LR and supporting run IDs; it does not claim the selection itself is privately accounted.
+
 ## Caveats
 
 The ideal accountant uses independent Poisson inclusion, add/remove adjacency, global L2 clipping, fresh independent symmetric coordinate noise and a fixed expected-batch normalizer. It describes one run, not the adaptive LR search. The Torch loop is a practical finite-precision implementation and has not been audited as an implementation-level DP guarantee. There is no GPU reproduction in this branch. The historical accuracy table is reference data only.

@@ -66,16 +66,28 @@ function renderHistory(data){
 }
 fetch('/api/bootstrap').then(r=>r.json()).then(renderHistory).catch(e=>showError('chart',e));
 const imported = new Map();
+const rawImported = new Map();
 $('resultForm').onsubmit = async e => {
   e.preventDefault();
   try {
     const row = JSON.parse($('resultJson').value);
     const checked = await api('validate-result', row);
     imported.set(checked.run_id, checked);
+    rawImported.set(checked.run_id, row);
     $('freshRows').innerHTML = [...imported.values()].map(r => `<tr><td><strong>${safe(r.run_id)}</strong></td><td>${safe(r.dataset)}</td><td>${safe(r.split)}</td><td>${fmt(r.accounted_epsilon_upper,6)}</td><td>${fmt(r.accuracy_percent,3)}%</td><td>Imported · schema checked</td></tr>`).join('');
     $('resultMessage').textContent = `${imported.size} imported run(s). Execution provenance has not been independently verified.`;
     $('resultJson').value = '';
   } catch (err) {
     $('resultMessage').textContent = 'Import rejected: ' + (err.message || String(err));
+  }
+};
+$('selectValidation').onclick = async () => {
+  const arm = $('selectArm').value;
+  const rows = [...rawImported.values()].filter(r => r.mechanism === arm && r.split === 'validation');
+  try {
+    const selected = await api('select', {rows});
+    $('selectionOutput').textContent = `Selected ${arm} LR ${fmt(selected.selected_lr,9)} from ${selected.run_ids.length} validation runs (mean ${fmt(selected.mean_validation_accuracy,3)}%). ${selected.privacy_scope}`;
+  } catch (err) {
+    $('selectionOutput').textContent = 'Selection unavailable: ' + (err.message || String(err));
   }
 };
