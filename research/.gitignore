@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+results/
+runs/
+data/
+checkpoints/
+*.pt
+*.pth
+*.safetensors
+.env
+*.key
+*.pem

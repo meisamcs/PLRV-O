@@ -1,0 +1,19 @@
+{
+  "source": "Reported in the user's earlier CIFAR MNIST Method conversation; original experiment files and GPU reruns are not included in this repository.",
+  "status": "historical_reported_unverified_here",
+  "delta": 0.00001,
+  "metric": "test_accuracy_percent",
+  "replicates_reported": 3,
+  "rows": [
+    {"epsilon": 0.05, "plrvo": 85.31, "gaussian": null},
+    {"epsilon": 0.1, "plrvo": 91.503, "gaussian": 90.567},
+    {"epsilon": 0.2, "plrvo": 93.907, "gaussian": 92.847},
+    {"epsilon": 0.3, "plrvo": 95.033, "gaussian": 94.943},
+    {"epsilon": 0.4, "plrvo": 95.560, "gaussian": 95.430},
+    {"epsilon": 0.5, "plrvo": 96.033, "gaussian": 95.590},
+    {"epsilon": 0.75, "plrvo": 96.633, "gaussian": 96.710},
+    {"epsilon": 1.0, "plrvo": 97.010, "gaussian": 96.870},
+    {"epsilon": 1.5, "plrvo": 97.510, "gaussian": 97.333},
+    {"epsilon": 2.0, "plrvo": 97.827, "gaussian": 97.620}
+  ]
+}
