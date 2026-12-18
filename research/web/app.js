@@ -41,8 +41,8 @@ function renderAnchor(a){
   const bars=a.arms.map(x=>`<div class="noise-row"><span>${safe(x.name)}</span><div class="noise-track"><i style="width:${Math.max(1,100*x.raw_sum_noise_sd/top).toFixed(2)}%"></i></div><strong>${fmt(x.raw_sum_noise_sd,4)}</strong></div>`).join('');
   $('calibrationOutput').className='result-body';
   $('calibrationOutput').innerHTML=`<div class="cert"><span>${a.certificate.verified?'✓ INTERVAL VERIFIED':'NOT VERIFIED'} · ORDER ${a.order}</span><strong>ε ≤ ${fmt(a.certificate.epsilon_upper,9)}</strong></div>
-    <div><strong>${safe(a.task_title)}</strong> · N = ${fmt(a.n,0)} · δ = ${safe(a.delta)} · ${safe(a.policy)}.</div>
-    <table class="result-table"><thead><tr><th>Phase</th><th>Batch</th><th>Steps</th><th>Clip C</th><th>θ</th><th>Sum noise SD</th></tr></thead><tbody>${rows}</tbody></table>
+    <div><strong>${safe(a.task_title)}</strong> · N = ${fmt(a.n,0)} · δ = ${safe(a.delta)} · ${a.mode==='sst2'?'one-phase warm-up':'noise recalibrated for this task'}.</div>
+    <div class="result-table-scroll"><table class="result-table"><thead><tr><th>Phase</th><th>Batch</th><th>Steps</th><th>Clip C</th><th>θ</th><th>Sum noise SD</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="noise-profile"><strong>Computed raw-sum noise scale</strong>${bars}<p>Arms use different update rules; these scales alone do not rank accuracy. Each certificate covers one ideal run.</p></div>
     <p class="micro">Evidence: calibration only · accountant SHA-256 ${safe(a.accountant_sha256.slice(0,12))}…</p>
     <details class="assumptions"><summary>Privacy accounting assumptions</summary><ul>${a.assumptions.map(s=>`<li>${safe(s)}</li>`).join('')}</ul></details>`;
@@ -56,7 +56,7 @@ function renderTransfer(a){
   const rows=a.phases.map((p,i)=>`<tr><td>${i+1}</td><td><strong>${fmt(p.B,0)}</strong></td><td>${fmt(p.C,5)}</td><td>${fmt(p.theta,10)}</td><td>${fmt(p.sG,6)}</td></tr>`).join('');
   const lrs=a.phases.map((p,i)=>`<div><strong>Phase ${i+1} LR candidates:</strong> ${p.lr_candidates.map(r=>`${fmt(r.multiplier,2)}× → ${fmt(r.lr,9)}`).join(' · ')}</div>`).join('');
   $('transferOutput').className='result-body';
-  $('transferOutput').innerHTML=`<div class="cert"><span>✓ INTERVAL VERIFIED · ORDER ${a.order}</span><strong>ε ≤ ${fmt(a.certificate.epsilon_upper,9)}</strong></div><div>Frozen: C, steps, m = 3, k = 8, θ. Recompute normalized sign scale for the new batch.</div><table class="result-table"><thead><tr><th>Phase</th><th>Batch</th><th>C</th><th>θ</th><th>sG</th></tr></thead><tbody>${rows}</tbody></table><div class="assumptions">${lrs}<p class="micro">${safe(a.lr_provenance)} These are candidates, not observed accuracy or final selections.</p></div>`;
+  $('transferOutput').innerHTML=`<div class="cert"><span>✓ INTERVAL VERIFIED · ORDER ${a.order}</span><strong>ε ≤ ${fmt(a.certificate.epsilon_upper,9)}</strong></div><div>Frozen: C, steps, m = 3, k = 8, θ. Recompute normalized sign scale for the new batch.</div><div class="result-table-scroll"><table class="result-table"><thead><tr><th>Phase</th><th>Batch</th><th>C</th><th>θ</th><th>sG</th></tr></thead><tbody>${rows}</tbody></table></div><div class="assumptions">${lrs}<p class="micro">${safe(a.lr_provenance)} These are candidates, not observed accuracy or final selections.</p></div>`;
 }
 $('calibrationForm').onsubmit=async e=>{
   e.preventDefault(); const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;button.firstChild.textContent='Calibrating… ';
