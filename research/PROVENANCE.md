@@ -21,3 +21,9 @@ The referenced `PLRVO_MNIST_Final_Replay.zip` was **not mounted at `/mnt/data`**
 `mnist/source_template.json` records the archived `N=55,000`, three phase `B/C/T/θ/LR` template. `mnist/calibration.py` was adapted only to load the unchanged accountant from this extension's folder; the file verifies its own current digest at runtime. The new `mnist/replay.py` and `mnist/private_step.py` are a readable teaching implementation, **not a byte-identical replay of the unavailable ZIP**. Original source files are kept separately for audit and comparison.
 
 The earlier conversation reported the historical MNIST accuracy table. Those numbers are shown as *historical reported values*, not as independent reproduction. The conversation also reported a CPU smoke check for its ZIP. This branch's own checks are recorded separately in `VALIDATION.md`.
+
+## Recovered December CIFAR method
+
+The referenced conversation attached `mnist_cifar_method_20261213T031759Z.zip` (SHA-256 `312c92a4f9d42682e68b931c35e5d4e2f78e3ae1e669d5f68f2a26917b169e6f`). Its source capture lists 232 text entries from MNIST and CIFAR work trees. The active CIFAR three-phase controller was recovered separately from the local December 13 package. Its 21 source checksums and 25 data-free tests passed locally. The archive is **not committed**: its cluster scripts and metadata include private operational details. The public branch includes the task geometry, shared accountant, and a result-import bridge that independently replays the stated interval bound. This bridge cannot verify the withheld calibration-source checksum. Raw data, trained tensors, private checkpoints and RNG state are not committed.
+
+The December CIFAR configuration cites [arXiv:2510.20616](https://arxiv.org/abs/2510.20616), identified as an ICLR 2026 study of clipping and batch selection. That study informed task-specific experimental design; it is not the source of the PLRV-O mechanism or its privacy certificate.

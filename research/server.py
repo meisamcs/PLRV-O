@@ -7,7 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .engine import protocol
+from .engine import declaration, protocol
+from .cifar import result_bridge
 from .mnist import calibration as mnist
 
 ROOT = Path(__file__).resolve().parent
@@ -15,51 +16,35 @@ WEB = ROOT / "web"
 ANCHORS = {}
 
 
-def summary(cal, mode):
-    if mode == "mnist":
-        phases = cal["phases"]
-        cert = cal["certificate"]
-        token = cal["calibration_digest"]
-        order = cal["order"]
-        epsilon = cal["epsilon"]
-        delta = cal["delta"]
-        n = cal["N"]
-    else:
-        arm = cal["arms"]["plrvo_sgn"]
-        phases = arm["phases"]
-        cert = arm["privacy_certificate"]
-        token = protocol.digest(cal)
-        order = arm["order"]
-        epsilon = cal["input"]["epsilon"]
-        delta = cal["input"]["delta"]
-        n = cal["input"]["N"]
+def summary(declared):
+    cal, mode = declared["calibration"], declared["task"]
+    phases, cert = declared["phases"], declared["certificate"]
+    archived = mode in ("mnist", "cifar10")
+    token = cal["calibration_digest"] if archived else protocol.digest(cal)
+    epsilon = cal["epsilon"] if archived else cal["input"]["epsilon"]
+    delta = cal["delta"] if archived else cal["input"]["delta"]
+    n = cal["N"] if archived else cal["input"]["N"]
     ANCHORS[token] = (mode, cal)
-    return {"anchor_id": token, "mode": mode, "n": n, "epsilon": epsilon, "delta": delta,
-            "order": order, "certificate": {"verified": cert["verified"],
+    return {"anchor_id": token, "mode": mode, "task_title": declared["preset"]["title"],
+            "policy": declared["preset"]["policy"], "n": n, "epsilon": epsilon, "delta": delta,
+            "order": declared["order"], "certificate": {"verified": cert["verified"],
                 "epsilon_upper": cert["epsilon_upper_float_rounded_up"],
                 "scope": cert["scope"]},
             "phases": [{k: p[k] for k in ("B", "T", "C", "theta", "sG", "raw_sum_noise_sd",
                                            "average_noise_sd", "m", "k")}
-                       for p in phases],
-            "assumptions": cal["assumptions"] if mode == "mnist" else cal["assumptions"]}
+                       for p in phases], "arms": declared["arms"],
+            "accountant_sha256": declared["accountant_sha256"],
+            "evidence": declared["evidence"], "assumptions": cal["assumptions"]}
 
 
 def calculate(payload):
     mode = payload.get("mode")
-    if mode == "mnist":
-        template = json.loads((ROOT / "mnist/source_template.json").read_text())["source_config"]
-        cal = mnist.calibrate_anchor(int(payload.get("n", 55000)), template,
-                                     payload.get("epsilon", "0.05"), payload.get("delta", "0.00001"))
-    elif mode == "sst2":
-        n = int(payload.get("n", 67349))
-        b = int(payload.get("batch", 256))
-        t = int(payload.get("steps", math.ceil(2 * n / b)))
-        cal = protocol.warmup(n=n, batch=b, clip=payload.get("clip", "0.1"), steps=t,
-                              epsilon=payload.get("epsilon", "0.05"),
-                              delta=payload.get("delta", "0.00001"))
-    else:
-        raise ValueError("mode must be mnist or sst2")
-    return summary(cal, mode)
+    advanced = {key: payload[key] for key in ("batch", "clip", "steps")
+                if key in payload and mode == "sst2"}
+    declared = declaration.declare(mode, payload.get("epsilon", "0.05"),
+                                   payload.get("delta", "0.00001"),
+                                   n=payload.get("n"), **advanced)
+    return summary(declared)
 
 
 def move(payload):
@@ -69,7 +54,7 @@ def move(payload):
     mode, anchor = ANCHORS[key]
     epsilon = payload["epsilon"]
     optimizer = payload.get("optimizer", "sgd")
-    if mode == "mnist":
+    if mode in ("mnist", "cifar10"):
         result = mnist.transfer(anchor, epsilon)
         if result["status"] == "skipped":
             return {"status": "path-endpoint", "target_epsilon": epsilon,
@@ -85,14 +70,18 @@ def move(payload):
         source = anchor["arms"]["plrvo_sgn"]["phases"]
         cert = result["certificate"]
     lr = float(payload.get("anchor_lr", source[0].get("base_lr", 0.001)))
+    if not math.isfinite(lr) or lr <= 0:
+        raise ValueError("Anchor LR must be finite and positive")
+    source_scale = lr / source[0]["base_lr"] if mode in ("mnist", "cifar10") else 1.0
     return {"status": "calibrated", "target_epsilon": epsilon,
             "certificate": {"verified": cert["verified"],
                             "epsilon_upper": cert["epsilon_upper_float_rounded_up"],
                             "scope": cert["scope"]},
             "order": result["order"], "frozen": ["C", "T", "m", "k", "theta"],
+            "lr_provenance": "User-declared anchor LR; candidates need validation before a final run.",
             "phases": [{"B": p["B"], "C": p["C"], "T": p["T"], "theta": p["theta"],
                         "sG": p["sG"], "lr_candidates": protocol.learning_rates(
-                            source[i].get("base_lr", lr) if mode == "mnist" else lr,
+                            source[i]["base_lr"] * source_scale if mode in ("mnist", "cifar10") else lr,
                             source[i]["B"], p["B"], optimizer)}
                        for i, p in enumerate(phases)]}
 
@@ -111,6 +100,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/bootstrap":
             return self.respond(200, json.loads((ROOT / "stored/historical_mnist.json").read_text()))
+        if path == "/api/catalog":
+            return self.respond(200, declaration.catalog())
         filename = {"/": "index.html", "/style.css": "style.css", "/app.js": "app.js"}.get(path)
         if not filename:
             return self.respond(404, {"error": "Not found"})
@@ -124,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_POST(self):
-        if self.path not in ("/api/calibrate", "/api/transfer", "/api/validate-result", "/api/select"):
+        if self.path not in ("/api/calibrate", "/api/transfer", "/api/validate-result", "/api/select", "/api/normalize-cifar"):
             return self.respond(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -141,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(data.get("rows"), list):
                     raise ValueError("Expected a list of validation runs")
                 result = protocol.select_validation(data["rows"])
+            elif self.path == "/api/normalize-cifar":
+                result = result_bridge.normalize(data)
             else:
                 protocol.validate_public_result(data)
                 config = data.get("configuration", data)

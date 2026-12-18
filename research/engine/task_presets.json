@@ -1,0 +1,35 @@
+{
+  "schema": "plrvo-research-task-presets-v1",
+  "purpose": "Public task geometry for data-free privacy calibration; no observed accuracy is stored here.",
+  "tasks": {
+    "mnist": {
+      "title": "MNIST · archived three-phase replay",
+      "n": 55000,
+      "policy": "recalibrate_archived_three_phase",
+      "optimizer": "SGD",
+      "editable_schedule": false,
+      "source": "research/mnist/source_template.json"
+    },
+    "cifar10": {
+      "title": "CIFAR-10 · ViT three-phase transfer",
+      "n": 45000,
+      "policy": "recalibrate_archived_three_phase_for_cifar",
+      "optimizer": "SGD",
+      "editable_schedule": false,
+      "model": "ViT-Tiny/16, public initialization with FiLM/norm/head trainable",
+      "source": "December 13 CIFAR MNIST Method v1: three-phase MNIST source template, recalibrated at N=45000",
+      "related_paper": "https://arxiv.org/abs/2510.20616"
+    },
+    "sst2": {
+      "title": "SST-2 · language pilot",
+      "n": 67349,
+      "batch": 256,
+      "clip": "0.1",
+      "steps": 527,
+      "policy": "fixed_step_warmup",
+      "optimizer": "Adam",
+      "editable_schedule": true,
+      "source": "research/sst2/README.md; unrun pilot"
+    }
+  }
+}

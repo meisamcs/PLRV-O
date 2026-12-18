@@ -1,3 +1,15 @@
+# Research Studio extension
+
+> This fork preserves the original CCS 2025 PLRV-O implementation below and adds a separate research and teaching workspace. The new tools do not change the original training sources.
+
+| Explore | Reproduce | Extend |
+|---|---|---|
+| [Live dashboard and shared privacy accountant](research/README.md) | [MNIST replay](research/mnist/README.md) · [CIFAR-10 recovered method](research/cifar/README.md) | [SST-2 BERT/RoBERTa pilot](research/sst2/README.md) |
+
+**Start locally:** `python -m pip install -r research/requirements.txt` then `python -m research.server` and open `http://127.0.0.1:8765`. Choose a task and declare a privacy budget. The dashboard computes per-run numerical certificates; it does not launch training. The [verification record](research/VALIDATION.md) separates completed checks from pending GPU and SST-2 experiments. [Source provenance](research/PROVENANCE.md) documents the recovered December package and preserved upstream code.
+
+---
+
 # PLRV-O: Advancing Differentially Private Deep Learning via Privacy Loss Random Variable Optimization
 
 This repository is the official implementation of the paper "PLRV-O: Advancing Differentially Private Deep Learning via Privacy Loss Random Variable Optimization"([PLRV-O](https://ccs2025b.hotcrp.com/paper/1839)) accepted by CCS'25, which provides a novel framework for designing and optimizing noise distributions by directly embedding a specified Privacy Loss Random Variable (PLRV) into the noise’s probability density function.
@@ -135,5 +147,6 @@ We would also like to thank the authors of the following repositories for public
 - [Opacus](https://github.com/pytorch/opacus)
 - [ClipBKD](https://github.com/jagielski/auditing-dpsgd)
 - [DP-FTRL](https://github.com/google-research/DP-FTRL)
+
 
 
